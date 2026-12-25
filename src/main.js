@@ -1,4 +1,3 @@
-import './style.css';
 import {Game,STAGES,TOTAL,ACTIONS} from './game.js';
 import {World} from './world.js';
 import {Sound} from './audio.js';
