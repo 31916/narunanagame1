@@ -11,6 +11,8 @@ export function locomotion(person, distance, weight, time, offset, seat) {
     const swing = Math.max(0, Math.cos(cycle + side * Math.PI));
     const { leg, knee } = person.legs[side];
     const { arm, elbow } = person.arms[side];
+    leg.rotation.z = 0;
+    elbow.rotation.z = 0;
     leg.rotation.x = -.51 * stride * weight - 1.42 * seat;
     knee.rotation.x = (.09 + .66 * swing * swing) * weight + 1.42 * seat;
     arm.rotation.set(.37 * stride * weight - .45 * seat, 0, side ? .075 : -.075);
