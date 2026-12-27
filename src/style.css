@@ -68,3 +68,7 @@ button[data-act=pickup]:enabled small{color:#23544d}
   .title-intro h1{margin:6px 0;font-size:clamp(31px,8vw,40px)}
   .ticket-controls{padding:13px 17px max(12px,env(safe-area-inset-bottom));border-top:2px solid #8fe4d5;border-radius:18px 18px 0 0;background:var(--panel)}
 }
+#lookControls{display:flex}
+.dock-group button{grid-template-columns:1fr;text-align:center}
+.controls-help{font-size:13px}
+@media (max-height:500px) and (orientation:landscape){#lookControls{bottom:68px}#dialogue{width:min(60vw,560px)}}
