@@ -1,5 +1,6 @@
 import * as T from '../vendor/three/three.module.js';
 import {STAGES} from './game.js';
+import {animateHandover,handoverCue,jacket,wearCoat} from './handover.js';
 import {duetCue,faces,actTogether} from './duet.js';
 import {hairstyle} from './hair.js';
 import {locomotion,recoil} from './character-motion.js';
@@ -9,7 +10,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>{t=T.MathUtils.clamp(t,0,1);return t*t*(3-2*t)};
 const V=(x,y,z)=>new T.Vector3(x,y,z);
 export class World{
- constructor(host){this.scene=new T.Scene();this.scene.matrixWorldAutoUpdate=false;this.scene.background=color(0x0a2033);this.scene.fog=new T.FogExp2(0x0a2033,.025);this.camera=new T.PerspectiveCamera(64,innerWidth/innerHeight,.08,70);this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setSize(innerWidth,innerHeight);this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.16;host.append(this.renderer.domElement);this.meshes={};this.mats=new Map();this.room=new T.Group();this.scene.add(this.room);this.fxRoot=new T.Group();this.scene.add(this.fxRoot);this.view=new T.Group();this.camera.add(this.view);this.scene.add(this.camera);this.ambient=new T.HemisphereLight(0xc8eeff,0x6c727a,1.6);this.scene.add(this.ambient);this.key=new T.DirectionalLight(0xe5f8ff,2.15);this.key.position.set(-3,7,5);this.scene.add(this.key);this.fill=new T.PointLight(0x62d7ff,35,16,2);this.fill.position.set(0,3,-4);this.scene.add(this.fill);this.roomMaterials=[];this.roomTextures=[];this.anim=[];this.buckets=[];this.effects=[];this.quality='medium';this.naru=this.person(false);this.nana=this.person(true);this.scene.add(this.naru.root,this.nana.root);this.camPos=V(0,1.6,11);this.look=0;this.react=null;this.recover=null;this.selected='fish';this.makeView();this.build(0);this.resize();window.addEventListener('resize',()=>this.resize());}
+ constructor(host){this.scene=new T.Scene();this.scene.matrixWorldAutoUpdate=false;this.scene.background=color(0x0a2033);this.scene.fog=new T.FogExp2(0x0a2033,.025);this.camera=new T.PerspectiveCamera(64,innerWidth/innerHeight,.08,70);this.renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});this.renderer.setSize(innerWidth,innerHeight);this.renderer.outputColorSpace=T.SRGBColorSpace;this.renderer.toneMapping=T.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.16;host.append(this.renderer.domElement);this.meshes={};this.mats=new Map();this.room=new T.Group();this.scene.add(this.room);this.fxRoot=new T.Group();this.scene.add(this.fxRoot);this.view=new T.Group();this.camera.add(this.view);this.scene.add(this.camera);this.ambient=new T.HemisphereLight(0xc8eeff,0x6c727a,1.6);this.scene.add(this.ambient);this.key=new T.DirectionalLight(0xe5f8ff,2.15);this.key.position.set(-3,7,5);this.scene.add(this.key);this.fill=new T.PointLight(0x62d7ff,35,16,2);this.fill.position.set(0,3,-4);this.scene.add(this.fill);this.roomMaterials=[];this.roomTextures=[];this.anim=[];this.buckets=[];this.effects=[];this.quality='medium';this.bunch=this.group(this.scene);this.bouquet(this.bunch);this.batchRigid(this.bunch);this.coat=jacket(this,this.scene);this.naru=this.person(false);this.nana=this.person(true);this.scene.add(this.naru.root,this.nana.root);this.camPos=V(0,1.6,11);this.look=0;this.react=null;this.recover=null;this.selected='fish';this.makeView();this.build(0);this.resize();window.addEventListener('resize',()=>this.resize());}
  geo(kind){const light=this.quality==='low';const key=light?kind+":low":kind;if(this.meshes[key])return this.meshes[key];let g;switch(kind){case 'box':g=new T.BoxGeometry(1,1,1);break;case 'sphere':g=new T.SphereGeometry(1,light?8:16,light?6:12);break;case 'low':g=new T.IcosahedronGeometry(1,0);break;case 'cyl':g=new T.CylinderGeometry(1,1,1,light?10:16);break;case 'cone':g=new T.ConeGeometry(1,1,12);break;case 'torus':g=new T.TorusGeometry(1,.08,light?4:6,light?16:24);break;case 'capsule':g=new T.CapsuleGeometry(.5,1,4,12);break;default:throw Error(kind)}g.userData.kind=kind;return this.meshes[key]=g;}
  material(c,kind='solid'){const light=this.quality==='low';let k=String(c)+'/'+kind+'/'+light;if(this.mats.has(k))return this.mats.get(k);let m;if(kind==='glow')m=new T.MeshBasicMaterial({color:c});else if(light){const transparent=kind==='glass'||kind==='water';m=new T.MeshLambertMaterial({color:c,transparent,opacity:kind==='glass'?.19:kind==='water'?.76:1,depthWrite:!transparent,side:kind==='glass'?T.DoubleSide:T.FrontSide});m.forceSinglePass=true;}else if(kind==='glass')m=new T.MeshStandardMaterial({color:c,transparent:true,opacity:.19,roughness:.2,metalness:.05,depthWrite:false,side:T.DoubleSide});else if(kind==='water')m=new T.MeshStandardMaterial({color:c,transparent:true,opacity:.76,roughness:.22,metalness:.3,depthWrite:false});else m=new T.MeshStandardMaterial({color:c,roughness:kind==='metal'?.35:.78,metalness:kind==='metal'?.65:0});m.userData.surface={c,kind};this.mats.set(k,m);return m;}
  obj(parent,kind,c,x,y,z,sx,sy,sz,mat='solid'){let o=new T.Mesh(this.geo(kind),typeof c==='object'?c:this.material(c,mat));o.position.set(x,y,z);o.scale.set(sx,sy,sz);parent.add(o);return o;}
@@ -67,7 +68,7 @@ export class World{
  for(let finger=0;finger<4;finger++)this.ball(hand,skin,(finger-1.5)*.021,-.088+Math.abs(finger-1)*.006,0,.012,.036,.013);
  this.ball(hand,skin,-s*.046,-.039,.016,.018,.033,.018).rotation.z=-s*.45;
  this.batchRigid(hand);arms.push({arm,elbow,hand});}
- const flower=this.group(arms[1].elbow,.045,-.25,.10);this.bouquet(flower);flower.visible=false;const gift=this.group(arms[1].elbow,.04,-.22,.11);this.box(gift,0x72c8c7,0,0,0,.22,.23,.19);this.box(gift,0xf8d29c,0,0,.1,.035,.24,.012);this.box(gift,0xf8d29c,0,0,.1,.22,.035,.012);gift.visible=false;
+ const gift=this.group(arms[1].elbow,.04,-.22,.11);this.box(gift,0x72c8c7,0,0,0,.22,.23,.19);this.box(gift,0xf8d29c,0,0,.1,.035,.24,.012);this.box(gift,0xf8d29c,0,0,.1,.22,.035,.012);gift.visible=false;
  if(female){
    const pleats=new T.CylinderGeometry(.168,.252,.26,32);
    const pos=pleats.attributes.position;
@@ -82,12 +83,16 @@ export class World{
  this.batchRigid(head,new Set([mouth,...eyes,...brows]));
  for(const {leg,knee} of legs){this.batchRigid(knee);this.batchRigid(leg,new Set([knee]));}
  this.batchRigid(body,new Set([head,torso,...legs.map(pair=>pair.leg),...arms.map(pair=>pair.arm)]));
- return {root,body,head,eyes,brows,pupils,legs,arms,torso,shirt,mouth,shadow,flower,gift};}
- bouquet(p){for(let i=0;i<6;i++){let x=Math.sin(i*2.4)*.095,y=.13+(i%3)*.047,z=Math.cos(i*2.4)*.065;this.cyl(p,0x3b805e,x*.4,-.015,z*.4,.014,.28).rotation.z=x*2;this.ball(p,i%2?0xf299b7:0xf4d391,x,y,z,.064,.06,.062);this.ball(p,0xd0657b,x,y+.045,z,.031,.025,.032)}this.obj(p,'cone',0xd6bb95,0,-.05,0,.12,.28,.12).rotation.z=Math.PI;}
+ return {root,body,head,eyes,brows,pupils,legs,arms,torso,shirt,mouth,shadow,gift};}
+ bouquet(p){for(let i=0;i<6;i++){let x=Math.sin(i*2.4)*.095,y=.13+(i%3)*.047,z=Math.cos(i*2.4)*.065;this.cyl(p,0x3b805e,x*.4,-.015,z*.4,.014,.28).rotation.z=x*2;this.ball(p,i%2?0xf299b7:0xf4d391,x,y,z,.064,.06,.062);for(let n=0;n<5;n++){
+ const a=n*TAU/5+i;
+ const petal=this.ball(p,i%2?0xf6a3af:0xffda9b,x+.039*Math.sin(a),y+.039,z+.039*Math.cos(a),.039,.022,.032);
+ petal.rotation.y=a;
+ }this.ball(p,0xe4a166,x,y+.06,z,.021,.014,.021)}this.obj(p,'cone',0xd6bb95,0,-.05,0,.12,.28,.12).rotation.z=Math.PI;}
  fishModel(parent,c=0x73d5dc,scale=1,kind='fish'){const g=this.group(parent);this.ball(g,c,0,0,0,.31,.135,.13);let tail=this.group(g,-.30,0,0);this.obj(tail,'cone',c,-.14,0,0,.14,.29,.055).rotation.z=-Math.PI/2;this.obj(g,'cone',c,-.025,.13,0,.10,.20,.055);for(let s of [-1,1]){this.ball(g,0xffffff,.21,.035,s*.10,.035,.032,.017);this.ball(g,0x172735,.22,.036,s*.114,.018,.02,.01);let fin=this.ball(g,c,-.06,-.05,s*.14,.11,.026,.075);fin.rotation.y=s*.5;}if(kind==='shark'){this.ball(g,0xd8e4e6,0,-.07,0,.28,.07,.105);g.scale.setScalar(scale*2);}else g.scale.setScalar(scale);return {g,tail};}
  bucketModel(parent,type){let g=this.group(parent);this.cyl(g,0x7495a2,0,.22,0,.22,.44,.22,'metal');this.cyl(g,type?0x6bd8ed:0x234a55,0,.45,0,.19,.025,.19,type?'water':'solid');this.obj(g,'torus',0xb3d0d6,0,.46,0,.21,.21,.21,'metal').rotation.x=Math.PI/2;let handle=this.obj(g,'torus',0xb3c9cd,0,.41,0,.24,.24,.24,'metal');if(!type)for(let j=0;j<3;j++){let f=this.fishModel(g,0xadd5d9,.56);f.g.position.set((j-1)*.10,.45,.02);f.g.rotation.y=j*1.2;}this.batchRigid(g);return g;}
  makeView(){let arm=this.group(this.view,.50,-.40,-.82);this.ball(arm,0x374859,0,-.02,.10,.12,.11,.33);this.ball(arm,0xe5b391,-.04,.03,-.13,.11,.082,.12);this.hand=arm;this.handFish=this.fishModel(arm,0x8dcad1,.75).g;this.handFish.position.set(-.08,.09,-.22);this.handBucket=this.bucketModel(arm,1);this.handBucket.position.set(-.10,-.12,-.22);this.handBucket.scale.setScalar(.60);this.view.visible=false;}
- clearStage(){this.room.traverse(o=>{if(o.isInstancedMesh)o.dispose();});this.room.clear();this.shopDisplays=[];this.shelfPrint=null;for(let t of this.roomTextures)t.dispose();for(let m of this.roomMaterials)m.dispose();this.roomTextures=[];this.roomMaterials=[];this.buckets=[];this.anim=[];this.fxRoot.clear();this.effects=[];this.guardAt=-100;this.speaking=null;this.react=null;this.recover=null;this.naru.root.rotation.y=Math.PI;this.nana.root.rotation.y=Math.PI;this.nana.torso.material=this.material(this.nana.shirt);this.nana.flower.visible=false;this.naru.flower.visible=false;this.naru.gift.visible=false;this.naru.root.visible=true;this.nana.root.visible=true;}
+ clearStage(){this.room.traverse(o=>{if(o.isInstancedMesh)o.dispose();});this.room.clear();this.shopDisplays=[];this.shelfPrint=null;for(let t of this.roomTextures)t.dispose();for(let m of this.roomMaterials)m.dispose();this.roomTextures=[];this.roomMaterials=[];this.buckets=[];this.anim=[];this.fxRoot.clear();this.effects=[];this.guardAt=-100;this.speaking=null;this.react=null;this.recover=null;this.naru.root.rotation.y=Math.PI;this.nana.root.rotation.y=Math.PI;this.nana.torso.material=this.material(this.nana.shirt);this.handover=null;this.lentCoat=false;this.coat.visible=false;this.bunch.visible=false;this.naru.gift.visible=false;this.naru.root.visible=true;this.nana.root.visible=true;}
  build(i){this.clearStage();this.index=i;const p=this.room;const pal=[0x446a79,0x143b57,0x312b5a,0x4a6572,0x537c91,0x887058,0x153d50,0x8a6d55][i];const warm=i===5||i===7;const bg=[0x183747,0x08263c,0x17132c,0x253b46,0x528da7,0x4b3f39,0x0a2938,0x59483f][i];this.scene.background.setHex(bg);this.scene.fog.color.setHex(bg);this.ambient.color.setHex(warm?0xffdfc5:0xc8eaff);this.fill.color.setHex(warm?0xffca83:i===2?0xbda0ff:0x59d4ff);this.fill.intensity=i===2?40:32;this.box(p,this.floorMat(warm),0,-.11,0,16,.2,26);this.box(p,pal,0,5.1,0,16,.22,26);for(let s of [-1,1]){this.box(p,pal,s*8,2.5,0,.25,5,26);this.box(p,0x203a48,s*7.78,.18,0,.18,.35,26);}this.box(p,pal,0,2.5,-13,16,5,.25);this.box(p,pal,0,2.5,13,16,5,.25);for(let z=-10;z<=10;z+=5){this.box(p,0x354953,0,4.93,z,15,.14,.45);this.box(p,warm?0xffe1b0:0xb0ecf1,0,4.81,z,4.5,.035,.13,'glow');for(let s of [-1,1])this.box(p,0x3c5362,s*7.65,2.5,z,.24,5,.36);}
  this.label(p,STAGES[i].en,0,4.18,-12.76,6.2,.75,0,STAGES[i].name);this.label(p,'EXIT  →',-5,3.8,11.7,1.65,.45,Math.PI);this.camPos.set(0,1.66,10.95);this.look=0;
  if(i===0||i===1||warm){
@@ -283,34 +288,32 @@ export class World{
    if(scale!==this.lowScale){this.lowScale=scale;this.resize();}
  }
  resize(){this.camera.aspect=innerWidth/Math.max(1,innerHeight);this.camera.updateProjectionMatrix();let ratio=this.quality==='low'?(this.lowScale??.8):this.quality==='high'?1.7:1.2;ratio=Math.min(devicePixelRatio||1,ratio,Math.sqrt((this.quality==='low'?850000:2100000)/(innerWidth*innerHeight)));this.renderer.setPixelRatio(ratio);this.renderer.setSize(innerWidth,innerHeight);}
- event(k,data,t){if(k==='say')this.speaking={who:data.who,at:t};if(k==='attack'){this.react={at:t,fx:data.fx};this.selected=data.key==='water'?'water':data.key==='fish'?'fish':this.selected;this.spawn(data.fx,t);}if(k==='recover')this.recover={at:t,pose:data.pose};if(k==='block'){this.guardAt=t;this.recover={at:t,pose:'block'};}}
+ event(k,data,t){if(k==='say')this.speaking={who:data.who,at:t};if(k==='attack'){this.react={at:t,fx:data.fx};this.selected=data.key==='water'?'water':data.key==='fish'?'fish':this.selected;this.spawn(data.fx,t);}if(k==='recover'){this.recover={at:t,pose:data.pose};if(['flower','jacket'].includes(data.pose)){if(data.pose==='jacket')this.lentCoat=true;this.handover=this.recover;this.bunch.visible=false;this.coat.visible=false;}}if(k==='block'){this.handover=null;this.bunch.visible=false;this.guardAt=t;this.recover={at:t,pose:'block'};}}
  spawn(kind,t){let count=this.quality==='low'?18:42;let target=this.nana.root.position.clone().add(V(0,1.05,0));if(kind==='fish'){let f=this.fishModel(this.fxRoot,0x91d8df,.9);let start=this.camera.position.clone().add(V(.25,-.3,-.4));this.effects.push({obj:f.g,start,end:target,at:t,life:.65,kind:'throw'});return;}if(['water','rain','tank','smell','photo','shark','show','gacha','food','belly','shout','dark'].includes(kind)){let c=['water','rain','tank'].includes(kind)?0x9deaff:kind==='smell'?0x9eae55:kind==='gacha'?0xe9be77:0xffe1b5;for(let i=0;i<count;i++){let start=kind==='rain'?target.clone().add(V((Math.random()-.5)*5,2.8, (Math.random()-.5)*4)):kind==='water'?this.camera.position.clone().add(V(.3,-.35,-.5)):target.clone();let o=this.ball(this.fxRoot,c,0,0,0,.045,.045,.045,'glow');let end=target.clone().add(V((Math.random()-.5)*2,(Math.random()-.5)*1.7,(Math.random()-.5)*1.4));if(kind==='rain')end=start.clone().add(V(0,-3.8,0));if(kind==='smell')end=target.clone().add(V((Math.random()-.5)*2,1.1,Math.random()*2));this.effects.push({obj:o,start,end,at:t+Math.random()*.22,life:kind==='smell'?1.5:.55+Math.random()*.6,kind});}}}
  pose(p,weight,distance,t,phase,seat,react,rec,watch,warning,stress){
    locomotion(p,distance,weight,t,phase,seat);
    const blink=Math.max(0,1-Math.abs((t+phase)%3.7-.12)/.105);
    for(const eye of p.eyes)eye.scale.y=1-.94*blink;
    p.mouth.scale.y=stress>70?.005:.009;
-   p.flower.visible=false;p.gift.visible=false;
+   p.gift.visible=false;
    if(react){const age=t-react.at-(react.fx==='fish'?.59:react.fx==='water'?.25:0);if(age>=0)recoil(p,react.fx,age);}
- if(rec&&rec.pose!=='block'){
+ if(rec&&!['block','flower','jacket'].includes(rec.pose)){
    const age=t-rec.at,reach=smooth(age/.38)*smooth((2.5-age)/.48);
    p.arms[1].arm.rotation.x=mix(p.arms[1].arm.rotation.x,-1.1,reach);
    p.arms[1].elbow.rotation.x=mix(p.arms[1].elbow.rotation.x,-.55,reach);
    p.head.rotation.z+=.08*reach;
-   if(rec.pose==='flower')p.flower.visible=true;
    if(rec.pose==='gift')p.gift.visible=true;
-   if(rec.pose==='jacket'){
-     p.arms[0].arm.rotation.x=mix(p.arms[0].arm.rotation.x,-1.2,reach);
-     p.arms[0].elbow.rotation.x=mix(p.arms[0].elbow.rotation.x,-.55,reach);
-   }
+
  }
  }
  update(g,dt,look=0,preview=false){this.tuneResolution(dt);let t=g?.t??performance.now()/1000,st=g?.stageTime??3;let i=this.index;let p= smooth(st/((i===3)?5:7));let z=mix(7.5,i===4?2.5:i===5?1.28:i===3?-0.25:-2.9,p);let seat=(i===4||i===5)?smooth((st-6.6)/.8):0,walking=p<.995;let ang= i===4||i===5||i===3?Math.PI:Math.PI+(walking?0:Math.sin(st*.45)*.25);let react=this.react&&t-this.react.at<1.65?this.react:null;let rec=this.recover&&t-this.recover.at<2.5?this.recover:null;let watching=g?.watch||false,warning=g?.warning||false;this.naru.root.position.set(-.63,.10*seat,z);this.nana.root.position.set(.63,.10*seat,z);const turn=(p,target)=>{const a=p.root.rotation.y;const delta=Math.atan2(Math.sin(target-a),Math.cos(target-a));p.root.rotation.y=a+delta*(1-Math.exp(-dt*10));};const cue=duetCue(t,this.react,this.guardAt,rec,this.speaking);
+ const pass=handoverCue(t,this.handover);
+ const focus=pass?.focus??0;
  const exchange=Math.max(cue.regroup,.52*cue.talk);
  const naruYaw=mix(ang,1.46,Math.max(exchange,cue.concern));
  const nanaYaw=mix(ang,4.82,exchange);
- turn(this.naru,watching?0:naruYaw*(1-cue.protect));
- turn(this.nana,mix(nanaYaw,5.32,Math.max(cue.shock,cue.protect)));
+ turn(this.naru,watching?0:mix(naruYaw,1.24,focus)*(1-cue.protect));
+ turn(this.nana,mix(mix(nanaYaw,5.12,focus),5.32,Math.max(cue.shock,cue.protect)));
  const distance=7.5-z;const weight=Math.min(1,st*3)*smooth((1-p)/.12);this.pose(this.naru,weight,distance,t,0,seat,null,rec,watching,warning,0);this.pose(this.nana,weight,distance,t,1.3,seat,react,null,false,false,g?.stress??0);if(this.speaking&&t-this.speaking.at<2){
    const speaker=this.speaking.who==='なる'?this.naru:this.nana;
    speaker.mouth.scale.y+=.009*Math.abs(Math.sin((t-this.speaking.at)*18));
@@ -329,15 +332,17 @@ if(!walking&&!rec&&!watching&&!warning&&!react){
  }
  if(rec?.pose==='hand'){this.naru.arms[0].arm.rotation.z=-.72;this.nana.arms[1].arm.rotation.z=.72;}
  if(react&&['water','rain','tank'].includes(react.fx))this.nana.torso.material=this.material(0x93546e);
- if(rec?.pose==='jacket'){this.nana.torso.material=this.material(0x9eacb5);}if(rec?.pose==='flower'){this.nana.flower.visible=t-rec.at>1.0;this.naru.flower.visible=!this.nana.flower.visible;}if(rec?.pose==='gift'){this.nana.gift.visible=t-rec.at>1;this.naru.gift.visible=!this.nana.gift.visible;}else this.nana.gift.visible=false;
+ if(rec?.pose==='gift'){this.nana.gift.visible=t-rec.at>1;this.naru.gift.visible=!this.nana.gift.visible;}else this.nana.gift.visible=false;
  actTogether(this.naru,this.nana,cue,seat,t);
+ if(pass)animateHandover(this,pass,seat);
+ if(pass?.kind!=='jacket')wearCoat(this,this.lentCoat?this.nana:this.naru);
  faces(this.naru,.28*cue.concern,cue.protect, cue.regroup,watching?0:-exchange,t);
- faces(this.nana,cue.shock,.40*cue.protect,cue.regroup,exchange,t+.8);
+ faces(this.nana,Math.max(cue.shock,pass?.surprise??0),.40*cue.protect,Math.max(cue.regroup*(1-focus),pass?.smile??0),Math.max(focus,exchange),t+.8);
  if(this.speaking&&cue.talk&&!watching&&!warning&&!react&&!rec){
    const listener=this.speaking.who==='なる'?this.nana:this.naru;
    listener.head.rotation.x+=cue.talk*.09*Math.sin((t-this.speaking.at)*4.5);
  }
- let goal=V(0,seat?1.84:1.67,z+(i===4?3.75:3.45));goal.x=Math.sin(look)*.70;goal.y+=walking?Math.sin(t*8)*.014:0;this.camPos.lerp(goal,1-Math.exp(-dt*8));this.camera.position.copy(this.camPos);this.camera.lookAt(Math.sin(look)*4,seat?1.30:1.48,z-1);if(preview){
+ let goal=V(0,seat?1.84:1.67,z+(i===4?3.75:3.45));goal.z-=1.18*focus;goal.y-=.12*focus;goal.x=Math.sin(look)*.70;goal.y+=walking?Math.sin(t*8)*.014:0;this.camPos.lerp(goal,1-Math.exp(-dt*8));this.camera.position.copy(this.camPos);this.camera.lookAt(Math.sin(look)*4,(seat?1.30:1.48)-.15*focus,z-1+focus);if(preview){
    this.camera.position.set(1.6+Math.sin(t*.18)*.24,1.86,-5.95);
    this.camera.lookAt(-.32,1.61,-8.4);
  }
